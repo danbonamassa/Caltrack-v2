@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Trackr">
+<title>Trackr — Calorie & Weight Tracker</title>
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Trackr%22%2C%22short_name%22%3A%22Trackr%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230f1115%22%2C%22theme_color%22%3A%22%230f1115%22%2C%22start_url%22%3A%22.%22%7D">
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #181b22;
+    --card-2: #20242e;
+    --border: #2a2f3b;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --green: #22c55e;
+    --green-bg: rgba(34, 197, 94, 0.14);
+    --red: #ff3b30;
+    --red-bg: rgba(255, 59, 48, 0.16);
+    --blue: #3b82f6;
+    --amber: #f59e0b;
+    --purple: #a855f7;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: 92px;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: rgba(15, 17, 21, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+  .date-label { font-size: 12px; color: var(--muted); }
+  main { padding: 16px; max-width: 520px; margin: 0 auto; }
+  .tab-view { display: none; }
+  .tab-view.active { display: block; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .badge {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge.green { background: var(--green-bg); color: var(--green); }
+  .badge.red { background: var(--red-bg); color: var(--red); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .big-num { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+  .sub { font-size: 13px; color: var(--muted); }
+  .ring-wrap {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .ring-box {
+    position: relative;
+    width: 124px;
+    height: 124px;
+    flex-shrink: 0;
+  }
+  .ring-box svg { width: 124px; height: 124px; transform: rotate(-90deg); }
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .ring-center .num { font-size: 24px; font-weight: 800; line-height: 1; }
+  .ring-center .lbl { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .progress-track {
+    width: 100%;
+    height: 10px;
+    background: var(--card-2);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .progress-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+  .macros-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+  .macro-box { background: var(--card-2); border-radius: 12px; padding: 10px; }
+  .macro-title { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .macro-val { font-size: 14px; font-weight: 700; margin-top: 4px; }
+  .meal-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+  .meal-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .meal-name { font-size: 14px; font-weight: 600; }
+  .meal-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .del-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-size: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .fab {
+    position: fixed;
+    right: 18px;
+    bottom: 84px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: none;
+    background: var(--green);
+    color: #052e16;
+    font-size: 28px;
+    font-weight: 700;
+    box-shadow: 0 8px 24px rgba(34, 197, 94, 0.35);
+    cursor: pointer;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(24, 27, 34, 0.96);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 8px 6px 14px;
+    z-index: 15;
+  }
+  nav button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 0;
+    cursor: pointer;
+  }
+  nav button.active { color: var(--text); }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 520px;
+    background: var(--card);
+    border-top-left-radius: 22px;
+    border-top-right-radius: 22px;
+    border: 1px solid var(--border);
+    padding: 18px;
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, select {
+    width: 100%;
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .btn {
+    width: 100%;
+    margin-top: 12px;
+    background: var(--green);
+    color: #052e16;
+    border: none;
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn.secondary {
+    background: var(--card-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-size: 14px;
+    padding: 10px 12px;
+  }
+  .usda-row { display: flex; gap: 8px; align-items: stretch; }
+  .usda-row input { flex: 1; }
+  .usda-row button {
+    width: auto;
+    margin: 0;
+    white-space: nowrap;
+    padding: 0 14px;
+    background: var(--blue);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .usda-results { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .usda-item {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    cursor: pointer;
+    text-align: left;
+    color: var(--text);
+  }
+  .usda-item:hover { border-color: var(--green); }
+  .usda-title { font-size: 13px; font-weight: 600; }
+  .usda-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 6px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  svg.chart { width: 100%; height: 120px; margin-top: 10px; }
+  .divider { border-top: 1px solid var(--border); margin: 12px 0; }
+  .small-note { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Trackr</h1>
+    <div class="date-label" id="todayLabel"></div>
+  </div>
+  <div id="headerStatusBadge" class="badge green"><span class="dot"></span>On Budget</div>
+</header>
+<main>
+  <!-- HOME TAB -->
+  <section id="tab-home" class="tab-view active">
+    <div class="card">
+      <div class="ring-wrap">
+        <div class="ring-box">
+          <svg viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" fill="none" stroke="var(--card-2)" stroke-width="11"/>
+            <circle id="calRingArc" cx="60" cy="60" r="50" fill="none" stroke="var(--green)" stroke-width="11"
+              stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"
+              style="transition: stroke-dashoffset 0.3s ease, stroke 0.2s ease;"/>
+          </svg>
+          <div class="ring-center">
+            <div class="num" id="calRemainingRing">1550</div>
+            <div class="lbl" id="calRemainingLbl">left kcal</div>
+          </div>
+        </div>
+        <div style="flex:1">
+          <div class="sub">Daily Calorie Budget</div>
+          <div class="big-num" id="calConsumedNum">0</div>
+          <div class="sub" id="calSummaryText">of 1550 kcal</div>
+          <div id="calStatusBadge" class="badge green" style="margin-top:8px"><span class="dot"></span>Under Budget</div>
+        </div>
+      </div>
+      <div class="macros-grid">
+        <div class="macro-box">
+          <div class="macro-title">Protein</div>
+          <div class="macro-val" id="proVal">0 / 160g</div>
+          <div class="progress-track" style="height:6px"><div class="progress-fill" id="proFill" style="width:0%;background:var(--blue)"></div></div>
+        </div>
+        <div class="macro-box">
+          <div class="macro-title">Carbs</div>
+          <div class="macro-val" id="carbVal">0 / 125g</div>
+          <div class="progress-track" style="height:6px"><div class="progress-fill" id="carbFill" style="width:0%;background:var(--amber)"></div></div>
+        </div>
+        <div class="macro-box">
+          <div class="macro-title">Fat</div>
+          <div class="macro-val" id="fatVal">0 / 45g</div>
+          <div class="progress-track" style="height:6px"><div class="progress-fill" id="fatFill" style="width:0%;background:var(--purple)"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="sub">Current Weight (Goal: 185 lbs)</div>
+          <div style="font-size:24px;font-weight:800;margin-top:2px" id="homeWeightVal">-- lbs</div>
+        </div>
+        <div id="weightStatusBadge" class="badge green"><span class="dot"></span>--</div>
+      </div>
+      <div class="sub" id="weightDeltaText" style="margin-top:6px">Log two weigh-ins to track your trend.</div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:6px">
+        <strong>Today's Meals</strong>
+        <button class="del-btn" onclick="openMealModal()">+ Quick Add</button>
+      </div>
+      <div id="homeMealList"><div class="sub">No meals logged today.</div></div>
+    </div>
+  </section>
+  <!-- LOG TAB -->
+  <section id="tab-log" class="tab-view">
+    <div class="card">
+      <div class="row" style="margin-bottom:6px">
+        <strong>Full Meal Log</strong>
+        <button class="del-btn" onclick="openMealModal()">+ Add Meal</button>
+      </div>
+      <div id="fullMealList"><div class="sub">No meals logged yet.</div></div>
+    </div>
+  </section>
+  <!-- WEIGHT TAB -->
+  <section id="tab-weight" class="tab-view">
+    <div class="card">
+      <strong>Log Daily Weigh-In</strong>
+      <div class="grid-2">
+        <div>
+          <label for="weightInput">Weight (lbs)</label>
+          <input id="weightInput" type="number" step="0.1" placeholder="e.g. 216.4">
+        </div>
+        <div>
+          <label for="weightDate">Date</label>
+          <input id="weightDate" type="date">
+        </div>
+      </div>
+      <button class="btn" onclick="addWeight()">Save Weight</button>
+    </div>
+    <div class="card">
+      <div class="row">
+        <strong>Weight Trend</strong>
+        <div id="weightTabBadge" class="badge green"><span class="dot"></span>--</div>
+      </div>
+      <svg class="chart" id="weightChart" viewBox="0 0 320 120"></svg>
+      <div id="weightHistoryList" style="margin-top:8px"></div>
+    </div>
+  </section>
+  <!-- TARGETS & API TAB -->
+  <section id="tab-targets" class="tab-view">
+    <div class="card">
+      <strong>Daily Targets</strong>
+      <label for="targetCal">Daily Calories (kcal)</label>
+      <input id="targetCal" type="number">
+      <div class="grid-3">
+        <div>
+          <label for="targetPro">Protein (g)</label>
+          <input id="targetPro" type="number">
+        </div>
+        <div>
+          <label for="targetCarb">Carbs (g)</label>
+          <input id="targetCarb" type="number">
+        </div>
+        <div>
+          <label for="targetFat">Fat (g)</label>
+          <input id="targetFat" type="number">
+        </div>
+      </div>
+      <label for="goalDir">Weight Goal Direction</label>
+      <select id="goalDir">
+        <option value="loss">Weight Loss (down = green, up = red)</option>
+        <option value="gain">Weight Gain (up = green, down = red)</option>
+      </select>
+      <div class="divider"></div>
+      <strong>USDA FoodData Central API</strong>
+      <label for="usdaApiKey">API Key (optional — defaults to DEMO_KEY)</label>
+      <input id="usdaApiKey" type="text" placeholder="DEMO_KEY">
+      <div class="small-note">Get a free personal key at fdc.nal.usda.gov/api-key-signup.html if DEMO_KEY hits rate limits.</div>
+      <button class="btn" onclick="saveTargets()">Save Settings</button>
+    </div>
+  </section>
+</main>
+<button class="fab" aria-label="Quick add meal" onclick="openMealModal()">+</button>
+<nav>
+  <button class="active" data-tab="home" onclick="switchTab('home')"><span>Home</span></button>
+  <button data-tab="log" onclick="switchTab('log')"><span>Log</span></button>
+  <button data-tab="weight" onclick="switchTab('weight')"><span>Weight</span></button>
+  <button data-tab="targets" onclick="switchTab('targets')"><span>Targets</span></button>
+</nav>
+<!-- QUICK ADD MEAL MODAL -->
+<div class="modal-backdrop" id="mealModal">
+  <div class="modal">
+    <div class="row">
+      <strong>Quick-Add Meal</strong>
+      <button class="del-btn" onclick="closeMealModal()">Close</button>
+    </div>
+    <label for="naturalInput">Natural Language Search (USDA FoodData Central)</label>
+    <div class="usda-row">
+      <input id="naturalInput" placeholder="e.g. 200g grilled chicken breast" onkeydown="if(event.key==='Enter')searchUSDA()">
+      <button type="button" onclick="searchUSDA()">Lookup</button>
+    </div>
+    <div class="small-note" id="usdaStatus">Type a food & amount (g, oz, cup, lb, etc.) to pull exact USDA macros.</div>
+    <div class="usda-results" id="usdaResults"></div>
+    <div class="divider"></div>
+    <label>Quick Staples (tap a preset)</label>
+    <div class="preset-chips" id="presetChips"></div>
+    <label for="portionMult">Portion Multiplier: <span id="multLabel">1.0x</span></label>
+    <input id="portionMult" type="range" min="0.5" max="2.5" step="0.25" value="1" oninput="applyMultiplier()">
+    <label for="mealName">Meal Name</label>
+    <input id="mealName" placeholder="e.g. Grilled Chicken Breast (200g)">
+    <div class="grid-2">
+      <div>
+        <label for="mealCal">Calories (kcal)</label>
+        <input id="mealCal" type="number" placeholder="330">
+      </div>
+      <div>
+        <label for="mealPro">Protein (g)</label>
+        <input id="mealPro" type="number" placeholder="62">
+      </div>
+    </div>
+    <div class="grid-2">
+      <div>
+        <label for="mealCarb">Carbs (g)</label>
+        <input id="mealCarb" type="number" placeholder="0">
+      </div>
+      <div>
+        <label for="mealFat">Fat (g)</label>
+        <input id="mealFat" type="number" placeholder="7">
+      </div>
+    </div>
+    <button class="btn" onclick="addMeal()">Log Meal</button>
+  </div>
+</div>
+<script>
+const DEFAULT_STATE = {
+  targets: { cal: 1550, pro: 160, carb: 125, fat: 45, goalDir: 'loss' },
+  usdaApiKey: 'DEMO_KEY',
+  meals: [],
+  weights: [
+    { date: '2026-12-24', val: 221.0 },
+    { date: '2026-12-31', val: 217.0 }
+  ]
+};
+const PRESETS = [
+  { name: 'Chicken Breast (6 oz)', cal: 280, pro: 52, carb: 0, fat: 6 },
+  { name: 'Greek Yogurt Bowl', cal: 220, pro: 22, carb: 24, fat: 4 },
+  { name: 'Protein Shake', cal: 160, pro: 30, carb: 4, fat: 2 },
+  { name: 'Eggs (2 large)', cal: 140, pro: 12, carb: 1, fat: 10 },
+  { name: 'Rice (1 cup cooked)', cal: 205, pro: 4, carb: 45, fat: 0 },
+  { name: 'Oats (1/2 cup dry)', cal: 150, pro: 5, carb: 27, fat: 3 },
+  { name: 'Salad + Lean Protein', cal: 380, pro: 38, carb: 20, fat: 16 },
+  { name: 'Banana', cal: 105, pro: 1, carb: 27, fat: 0 }
+];
+const STORAGE_KEY = 'trackr_state_v2';
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || DEFAULT_STATE;
+if (!state.usdaApiKey) state.usdaApiKey = 'DEMO_KEY';
+let selectedPreset = null;
+function todayISO() { return new Date().toISOString().slice(0, 10); }
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function switchTab(tab) {
+  document.querySelectorAll('.tab-view').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelector('nav button[data-tab="' + tab + '"]').classList.add('active');
+}
+function openMealModal() {
+  document.getElementById('mealModal').classList.add('open');
+  document.getElementById('naturalInput').focus();
+}
+function closeMealModal() {
+  document.getElementById('mealModal').classList.remove('open');
+  document.getElementById('usdaResults').innerHTML = '';
+}
+function parseFoodQuery(raw) {
+  const s = raw.trim();
+  const unitMap = {
+    g: 1, gram: 1, grams: 1,
+    oz: 28.3495, ounce: 28.3495, ounces: 28.3495,
+    lb: 453.592, lbs: 453.592, pound: 453.592, pounds: 453.592,
+    kg: 1000, kilogram: 1000, kilograms: 1000,
+    cup: 240, cups: 240,
+    tbsp: 15, tablespoon: 15, tablespoons: 15,
+    tsp: 5, teaspoon: 5, teaspoons: 5
+  };
+  const m = s.match(/^(d+(?:.d+)?)s*(grams?|g|ounces?|oz|pounds?|lbs?|kilograms?|kg|cups?|tablespoons?|tbsp|teaspoons?|tsp)s+(?:ofs+)?(.+)$/i);
+  if (m) {
+    const qty = parseFloat(m[1]);
+    const unit = m[2].toLowerCase();
+    const grams = qty * (unitMap[unit] || 1);
+    return { query: m[3].trim(), grams, label: qty + ' ' + unit };
+  }
+  const m2 = s.match(/^(d+(?:.d+)?)s+(.+)$/);
+  if (m2) {
+    return { query: m2[2].trim(), grams: 100 * parseFloat(m2[1]), label: m2[1] + 'x serving' };
+  }
+  return { query: s, grams: 100, label: '100g' };
+}
+function extractNutrient(nutrients, names) {
+  if (!nutrients) return 0;
+  for (const n of nutrients) {
+    const nm = (n.nutrientName || '').toLowerCase();
+    if (names.some(k => nm.includes(k))) return parseFloat(n.value) || 0;
+  }
+  return 0;
+}
+async function searchUSDA() {
+  const raw = document.getElementById('naturalInput').value.trim();
+  const statusEl = document.getElementById('usdaStatus');
+  const resultsEl = document.getElementById('usdaResults');
+  if (!raw) return;
+  const parsed = parseFoodQuery(raw);
+  const scale = parsed.grams / 100;
+  const apiKey = (state.usdaApiKey || 'DEMO_KEY').trim();
+  statusEl.textContent = 'Searching USDA for "' + parsed.query + '" (' + Math.round(parsed.grams) + 'g)...';
+  resultsEl.innerHTML = '';
+  try {
+    const url = 'https://api.nal.usda.gov/fdc/v1/foods/search?query=' + encodeURIComponent(parsed.query) + '&pageSize=5&api_key=' + encodeURIComponent(apiKey);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const foods = data.foods || [];
+    if (!foods.length) {
+      statusEl.textContent = 'No USDA matches found. Try simpler words or enter manually below.';
+      return;
+    }
+    statusEl.textContent = 'Tap a USDA match to fill (' + Math.round(parsed.grams) + 'g scaled):';
+    window._usdaHits = foods.map(f => {
+      const cal = Math.round(extractNutrient(f.foodNutrients, ['energy']) * scale);
+      const pro = Math.round(extractNutrient(f.foodNutrients, ['protein']) * scale);
+      const carb = Math.round(extractNutrient(f.foodNutrients, ['carbohydrate']) * scale);
+      const fat = Math.round(extractNutrient(f.foodNutrients, ['total lipid', 'fat']) * scale);
+      return { name: f.description + ' (' + Math.round(parsed.grams) + 'g)', cal, pro, carb, fat, dataType: f.dataType || '' };
+    });
+    resultsEl.innerHTML = window._usdaHits.map((h, i) =>
+      '<button type="button" class="usda-item" onclick="pickUSDA(' + i + ')">' +
+        '<div class="usda-title">' + h.name + '</div>' +
+        '<div class="usda-meta">' + h.cal + ' kcal · ' + h.pro + 'g P / ' + h.carb + 'g C / ' + h.fat + 'g F</div>' +
+      '</button>'
+    ).join('');
+  } catch (err) {
+    statusEl.textContent = 'USDA lookup failed (' + err.message + '). You can enter manually or add your own API key in Targets.';
+  }
+}
+function pickUSDA(i) {
+  const h = window._usdaHits && window._usdaHits[i];
+  if (!h) return;
+  selectedPreset = { name: h.name, cal: h.cal, pro: h.pro, carb: h.carb, fat: h.fat };
+  document.getElementById('portionMult').value = 1;
+  document.getElementById('multLabel').textContent = '1.0x';
+  document.getElementById('mealName').value = h.name;
+  document.getElementById('mealCal').value = h.cal;
+  document.getElementById('mealPro').value = h.pro;
+  document.getElementById('mealCarb').value = h.carb;
+  document.getElementById('mealFat').value = h.fat;
+  document.getElementById('usdaResults').innerHTML = '';
+  document.getElementById('usdaStatus').textContent = 'Selected! Adjust portion or tap Log Meal.';
+}
+function selectPreset(p) {
+  selectedPreset = p;
+  document.getElementById('portionMult').value = 1;
+  applyMultiplier();
+}
+function applyMultiplier() {
+  const m = parseFloat(document.getElementById('portionMult').value);
+  document.getElementById('multLabel').textContent = m.toFixed(2).replace(/.00$/, '.0') + 'x';
+  if (!selectedPreset) return;
+  document.getElementById('mealName').value = selectedPreset.name + (m !== 1 ? ' (' + m + 'x)' : '');
+  document.getElementById('mealCal').value = Math.round(selectedPreset.cal * m);
+  document.getElementById('mealPro').value = Math.round(selectedPreset.pro * m);
+  document.getElementById('mealCarb').value = Math.round(selectedPreset.carb * m);
+  document.getElementById('mealFat').value = Math.round(selectedPreset.fat * m);
+}
+function addMeal() {
+  const name = document.getElementById('mealName').value.trim() || 'Quick Meal';
+  const cal = parseFloat(document.getElementById('mealCal').value) || 0;
+  const pro = parseFloat(document.getElementById('mealPro').value) || 0;
+  const carb = parseFloat(document.getElementById('mealCarb').value) || 0;
+  const fat = parseFloat(document.getElementById('mealFat').value) || 0;
+  state.meals.unshift({ id: Date.now(), date: todayISO(), name, cal, pro, carb, fat });
+  saveState();
+  closeMealModal();
+  ['naturalInput','mealName','mealCal','mealPro','mealCarb','mealFat'].forEach(id => document.getElementById(id).value = '');
+  selectedPreset = null;
+  render();
+}
+function deleteMeal(id) {
+  state.meals = state.meals.filter(m => m.id !== id);
+  saveState();
+  render();
+}
+function addWeight() {
+  const val = parseFloat(document.getElementById('weightInput').value);
+  const date = document.getElementById('weightDate').value || todayISO();
+  if (!val) return;
+  state.weights = state.weights.filter(w => w.date !== date);
+  state.weights.push({ date, val });
+  state.weights.sort((a, b) => a.date.localeCompare(b.date));
+  document.getElementById('weightInput').value = '';
+  saveState();
+  render();
+}
+function saveTargets() {
+  state.targets = {
+    cal: parseFloat(document.getElementById('targetCal').value) || 1550,
+    pro: parseFloat(document.getElementById('targetPro').value) || 160,
+    carb: parseFloat(document.getElementById('targetCarb').value) || 125,
+    fat: parseFloat(document.getElementById('targetFat').value) || 45,
+    goalDir: document.getElementById('goalDir').value
+  };
+  state.usdaApiKey = document.getElementById('usdaApiKey').value.trim() || 'DEMO_KEY';
+  saveState();
+  render();
+  switchTab('home');
+}
+function renderChart() {
+  const svg = document.getElementById('weightChart');
+  const data = state.weights.slice(-14);
+  if (data.length < 2) {
+    svg.innerHTML = '<text x="160" y="62" fill="#9ca3af" font-size="12" text-anchor="middle">Add at least 2 weigh-ins to view trend</text>';
+    return;
+  }
+  const vals = data.map(d => d.val);
+  const min = Math.min(...vals) - 1;
+  const max = Math.max(...vals) + 1;
+  const pts = data.map((d, i) => {
+    const x = 22 + (i / (data.length - 1)) * 276;
+    const y = 96 - ((d.val - min) / (max - min || 1)) * 74;
+    return { x: x.toFixed(1), y: y.toFixed(1), val: d.val };
+  });
+  const delta = data[data.length - 1].val - data[0].val;
+  const good = state.targets.goalDir === 'loss' ? delta <= 0 : delta >= 0;
+  const stroke = good ? '#22c55e' : '#ff3b30';
+  const poly = pts.map(p => p.x + ',' + p.y).join(' ');
+  const dots = pts.map(p => '<circle cx="' + p.x + '" cy="' + p.y + '" r="4" fill="' + stroke + '"/>').join('');
+  svg.innerHTML = '<polyline fill="none" stroke="' + stroke + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="' + poly + '" />' + dots;
+}
+function render() {
+  document.getElementById('todayLabel').textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const t = state.targets;
+  const todayMeals = state.meals.filter(m => m.date === todayISO());
+  const totals = todayMeals.reduce((a, m) => ({ cal: a.cal + m.cal, pro: a.pro + m.pro, carb: a.carb + m.carb, fat: a.fat + m.fat }), { cal: 0, pro: 0, carb: 0, fat: 0 });
+  const rem = t.cal - totals.cal;
+  const onBudget = totals.cal <= t.cal;
+  const ringCircum = 314.16;
+  const pct = Math.min(1, totals.cal / (t.cal || 1));
+  const arc = document.getElementById('calRingArc');
+  arc.style.strokeDashoffset = (ringCircum * (1 - pct)).toFixed(1);
+  arc.style.stroke = onBudget ? 'var(--green)' : 'var(--red)';
+  document.getElementById('calRemainingRing').textContent = Math.abs(Math.round(rem));
+  document.getElementById('calRemainingLbl').textContent = rem < 0 ? 'kcal over' : 'kcal left';
+  document.getElementById('calConsumedNum').textContent = Math.round(totals.cal);
+  document.getElementById('calSummaryText').textContent = 'of ' + t.cal + ' kcal';
+  const statusEl = document.getElementById('calStatusBadge');
+  const headerEl = document.getElementById('headerStatusBadge');
+  statusEl.className = 'badge ' + (onBudget ? 'green' : 'red');
+  statusEl.innerHTML = '<span class="dot"></span>' + (onBudget ? 'On Budget' : 'Over Budget');
+  headerEl.className = statusEl.className;
+  headerEl.innerHTML = statusEl.innerHTML;
+  document.getElementById('proVal').textContent = Math.round(totals.pro) + ' / ' + t.pro + 'g';
+  document.getElementById('carbVal').textContent = Math.round(totals.carb) + ' / ' + t.carb + 'g';
+  document.getElementById('fatVal').textContent = Math.round(totals.fat) + ' / ' + t.fat + 'g';
+  document.getElementById('proFill').style.width = Math.min(100, (totals.pro / (t.pro || 1)) * 100) + '%';
+  document.getElementById('carbFill').style.width = Math.min(100, (totals.carb / (t.carb || 1)) * 100) + '%';
+  document.getElementById('fatFill').style.width = Math.min(100, (totals.fat / (t.fat || 1)) * 100) + '%';
+  const wLen = state.weights.length;
+  if (wLen >= 1) {
+    document.getElementById('homeWeightVal').textContent = state.weights[wLen - 1].val.toFixed(1) + ' lbs';
+  }
+  if (wLen >= 2) {
+    const delta = state.weights[wLen - 1].val - state.weights[0].val;
+    const good = t.goalDir === 'loss' ? delta <= 0 : delta >= 0;
+    const label = (delta > 0 ? '+' : '') + delta.toFixed(1) + ' lbs';
+    const wb = document.getElementById('weightStatusBadge');
+    const tb = document.getElementById('weightTabBadge');
+    wb.className = tb.className = 'badge ' + (good ? 'green' : 'red');
+    wb.innerHTML = tb.innerHTML = '<span class="dot"></span>' + label;
+    document.getElementById('weightDeltaText').textContent = good ? 'Trending toward goal (' + Math.abs(state.weights[wLen - 1].val - 185).toFixed(1) + ' lbs to go).' : 'Trending away from goal.';
+  }
+  const mealHtml = list => list.length ? list.map(m =>
+    '<div class="meal-item"><div><div class="meal-name">' + m.name + '</div><div class="meal-meta">' +
+    Math.round(m.cal) + ' kcal · ' + Math.round(m.pro) + 'P / ' + Math.round(m.carb) + 'C / ' + Math.round(m.fat) + 'F</div></div>' +
+    '<button class="del-btn" onclick="deleteMeal(' + m.id + ')">Delete</button></div>'
+  ).join('') : '<div class="sub">No meals logged.</div>';
+  document.getElementById('homeMealList').innerHTML = mealHtml(todayMeals);
+  document.getElementById('fullMealList').innerHTML = mealHtml(state.meals);
+  document.getElementById('weightHistoryList').innerHTML = state.weights.slice().reverse().map(w =>
+    '<div class="meal-item"><span>' + w.date + '</span><strong>' + w.val.toFixed(1) + ' lbs</strong></div>'
+  ).join('') || '<div class="sub">No weigh-ins yet.</div>';
+  document.getElementById('targetCal').value = t.cal;
+  document.getElementById('targetPro').value = t.pro;
+  document.getElementById('targetCarb').value = t.carb;
+  document.getElementById('targetFat').value = t.fat;
+  document.getElementById('goalDir').value = t.goalDir;
+  document.getElementById('usdaApiKey').value = state.usdaApiKey || 'DEMO_KEY';
+  renderChart();
+}
+document.getElementById('weightDate').value = todayISO();
+document.getElementById('presetChips').innerHTML = PRESETS.map((p, i) =>
+  '<button class="chip" onclick="selectPreset(PRESETS[' + i + '])">' + p.name + '</button>'
+).join('');
+render();
+</script>
+</body>
+</html>
